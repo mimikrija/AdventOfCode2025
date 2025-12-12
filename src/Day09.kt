@@ -1,177 +1,116 @@
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 fun main() {
-    val coordinates = readInput("Day09")
+    val redTiles = readInput("Day09")
         .map { it.split(",").toCoordinateLong() }
 
-    val allAreas = coordinates
+    val rectangles = redTiles
         .flatMapIndexed { i, first ->
-            coordinates.slice(i + 1 until coordinates.size)
-                .map { second -> first.areaBetween(second) }
-        }
-
-    val part1 = allAreas.max()
-    println("Part 1 solution is: $part1")
-    
-
-    val rectangles = coordinates
-        .flatMapIndexed { i, first ->
-            coordinates.slice(i + 1 until coordinates.size)
+            redTiles.slice(i + 1 until redTiles.size)
                 .map { second -> first to second }
         }
-        .map { (first, second) ->
-            getRectanglePoints(first, second)
-        }
 
+    val part1 = rectangles.maxOf { (first, second) -> first.areaBetween(second) }
+    
+
+    
+    val greenLines = (redTiles + redTiles.first()).zipWithNext()
+        .map{(first, second) -> Line(first, second)}
+   
+   // val bla = listOf(CoordinateLong(2, 3) to CoordinateLong(9,5))
+   // check if within polygon 
     val part2 = rectangles.filter { rectangle ->
-        val pointsAlongRectangleLines = (rectangle + rectangle.first())
-            .zipWithNext()
-            .map { line -> coordinates.filter { coord -> line.intersects(coord) } }
-        
-        pointsAlongRectangleLines.all { points ->
-            val s = points.size
-            // this other condition does nothing :(
-            s == 0 || (points.areConsecutive(coordinates) && s > 1)
-        }
-    }.maxOfOrNull { it[0].areaBetween(it[2]) }
+        val first = rectangle.first
+        val second = rectangle.second
+        val third = CoordinateLong(first.x, second.y)
+        val fourth = CoordinateLong(second.x, first.y)
+
+        ((third in redTiles) || third.insidePolygon(greenLines))
+                && ((fourth in redTiles) || fourth.insidePolygon(greenLines)) 
+               // && greenLines.none { it.inRectangle(rectangle) }
+    }
+        .maxBy{ (first, second) -> first.areaBetween(second) }
+        .let { it.first.areaBetween(it.second) }
+
+
+    println("Part 1 solution is: $part1")
+    assert(part1 == 4755429952)
+    
 
     println("Part 2 solution is: $part2")
 
 }
 
 // 4664839112 too high
-
-private fun List<CoordinateLong>.areConsecutive(coordinates: List<CoordinateLong>): Boolean =
-    this
-        .zipWithNext()
-        .all { (first, second) -> abs(coordinates.indexOf(first)-coordinates.indexOf(second)) == 1}
-
-
-private fun Pair<CoordinateLong, CoordinateLong>.intersects(other: CoordinateLong): Boolean {
-   
-    return  (first.y == other.y && second.y == other.y &&
-            ((other.x in first.x + 1 until second.x) || (other.x in second.x + 1 until first.x))) ||
-            (first.x == other.x && second.x == other.x && ((other.y in first.y + 1 until second.y)
-                || (other.y in second.y + 1 until first.y)))
-    
-    }
+// 4667093750 too high
+// 4537161860 not right
 
 
 
 private fun CoordinateLong.areaBetween(other: CoordinateLong) =
     (abs(x - other.x) + 1) * (abs(y - other.y) + 1)
 
+private fun CoordinateLong.paddedAreaBetween(other: CoordinateLong) =
+    (abs(x - other.x) - 1) * (abs(y - other.y) - 1)
 
 
-private fun List<CoordinateLong>.shoeLace(): Long =
-    (this + this.first()).zipWithNext()
-        .sumOf { (first, second) -> (first.x * second.y) - (second.x * first.y)}.div(2)
-
-private fun List<CoordinateLong>.isNegative(): Boolean =
-    (this ).zipWithNext()
-        .map { (first, second) -> (first.x * (second.y)) - (second.x * (first.y)) }
-        .chunked(4)
-        .any { it.sum() < 0 }
-
-private fun Map<CoordinateLong, CoordinateLong>.getPointsBetween(
-    rectangle: List<CoordinateLong>,
-): List<CoordinateLong>{
-    val first = rectangle[0]
-    val third = rectangle[2]
+data class Line(val start: CoordinateLong, val end: CoordinateLong){
+    val isHorizontal get() = start.y == end.y
+    val isVertical get() = start.x == end.x
+    val y get() =  start.y
+    val x get() =  start.x
     
-    fun isWithinArea(coordinate: CoordinateLong): Boolean {
-        
-        val minx = minOf(first.x, third.x)
-        val maxx = maxOf(first.x, third.x)
-        val miny = minOf(first.y, third.y)
-        val maxy = maxOf(first.y, third.y)
+    val xRange get() = min(start.x, end.x) .. max(start.x, end.x)
+    val yRange get() = min(start.y, end.y) .. max(start.y, end.y)
 
-        return coordinate.x in minx..maxx && coordinate.y in miny..maxy
+    fun intersects(other: Line): Boolean{
+        if (this.isHorizontal && other.isHorizontal) return false
+        if (this.isVertical && other.isVertical) return false
+        return (this.start.x in min(other.start.x, other.end.x)..max(other.start.x, other.end.x)) ||
+                (this.start.y in min(other.start.y, other.end.y)..max(other.start.y, other.end.y))
     }
     
-    fun CoordinateLong.isBetween(first: CoordinateLong, second: CoordinateLong): Boolean {
-
-//        if ((first.x == second.x) && (first.x == this.x))
-//        {
-//            return if (first.y > second.y) (second.y < this.y) && (this.y < first.y)
-//            else (first.y < this.y) and (this.y < second.y)
-//        }
-//
-//        if ((first.y == second.y) && (first.y == this.y))
-//        {
-//            return if (first.x > second.x) (second.x < this.x) && (this.x < first.x)
-//            else (first.x < this.x) and (this.x < second.x)
-//        }
-//        
-//        return false
-        val a = CoordinateLong(first.x, second.y)
-        val b = CoordinateLong(second.x, second.y)
-
-        return a == this || b == this
-
-    }
-
-    val second = rectangle[1]
-    val fourth = rectangle[3]
-    
-
-    var current = first
-    val points = mutableListOf(current)
-    while (true) {
-        val nextPoint = this[current]!!
-        //println("for $current and $nextPoint analysing,,,,")
-        if (nextPoint == first) return points
-        if (isWithinArea(nextPoint)) {
-            
-            val match = rectangle.firstOrNull { it.isBetween(current, nextPoint) }
-            //println(CoordinateLong(9,3).isBetween(current, nextPoint))
-            //println("for $current and $nextPoint match is $match")
-            if (match != null && match != nextPoint && match != current) points.add(match)
-            points.add(nextPoint)
-        }
-        
-        current = nextPoint 
-    }
 }
 
-private fun getRectanglePoints(
-    first: CoordinateLong,
-    third: CoordinateLong,
-): List<CoordinateLong>{
-
-
-    val second = CoordinateLong(third.x, first.y)
-    val fourth = CoordinateLong(first.x, third.y)
-
-    return sortClockwise(listOf(first, second, third, fourth), first)
+private fun Line.inRectangle(rectangle: Pair<CoordinateLong, CoordinateLong>): Boolean {
+    val horizontalRange = min(rectangle.first.x, rectangle.second.x)  .. max(rectangle.first.x, rectangle.second.x)
+    val verticalRange = min(rectangle.first.y, rectangle.second.y)  .. max(rectangle.first.y, rectangle.second.y)
+    return (this.xRange.start > horizontalRange.start || this.xRange.endInclusive < horizontalRange.endInclusive) &&
+            (this.yRange.start > verticalRange.start) || this.yRange.endInclusive < verticalRange.endInclusive
+    
 }
 
-private fun sortClockwise(
-    points: List<CoordinateLong>,
-    first: CoordinateLong,
-): List<CoordinateLong>{
-    val topLeft = points.sortedBy { it.x }.minBy { it.y }
-    val topRight = points.sortedBy { it.x }.reversed().minBy { it.y }
-    val bottomRight = points.sortedBy { it.x }.reversed().maxBy { it.y }
-    val bottomLeft = points.sortedBy { it.x }.maxBy { it.y }
-    val result = listOf(topLeft, topRight, bottomRight, bottomLeft)
+private fun CoordinateLong.insidePolygon(
+    greenLines: List<Line>,
+): Boolean {
+    val horizontalLines = greenLines.filter { it.isHorizontal }
+    val verticalLines = greenLines.filter { it.isVertical }
     
-    val pos = result.indexOf(first)
-    return result.slice(pos until result.size) + result.slice(0 until pos)
-}
-
-private fun List<CoordinateLong>.prune(): List<CoordinateLong> {
-    val result = this.foldIndexed(initial = listOf(this.first())){ i, acc, current ->
-        val last = acc.last()
-        if (i == this.size - 1) return acc + current
-        val nextOne = this[i+1]
-        if (last.x == nextOne.x || last.y == nextOne.y) acc else acc + current
-    }
+    val countLeft = verticalLines.filter {
+        line -> line.x <= this.x
+    }.count{it.yRange.contains(this.y)} +
+            horizontalLines
+                .count{it.y == this.y && it.xRange.endInclusive < this.x}
     
-   
+    val countRight = verticalLines.filter {
+        line -> line.x >= this.x
+    }.count{it.yRange.contains(this.y)} + 
+            horizontalLines
+                .count{it.y == this.y && it.xRange.start > this.x}
     
+    val countUp = horizontalLines.filter{
+        line -> line.y <= this.y
+    }.count{it.xRange.contains(this.x)} +
+            verticalLines.count{it.x == this.x && it.yRange.endInclusive < this.y}
     
-    return result
+    val countDown = horizontalLines.filter{
+        line -> line.y >= this.y
+    }.count{it.xRange.contains(this.x)} +
+            verticalLines
+                .count{it.x == this.x && it.yRange.start > this.y}
     
+    return listOf(countLeft, countRight, countUp, countDown).all { it % 2 == 1 }
     
 }
