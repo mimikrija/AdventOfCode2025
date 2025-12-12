@@ -1,5 +1,6 @@
 import java.math.BigInteger
 import java.security.MessageDigest
+import kotlin.collections.listOf
 import kotlin.io.path.Path
 import kotlin.io.path.readText
 import kotlin.math.absoluteValue
@@ -73,6 +74,14 @@ fun neighbors(
     return (if (includeDiagonals) main + diagonals else main)
         .filter{ if(isInfinite) true else (it.x in 0 until gridSize && it.y in 0 until gridSize)}
 }
+
+
+fun <T> allCombinationsWithoutRepetitions(list: List<T>): Set<Set<T>> {
+    return list.fold(emptySet()) { result, element ->
+        if (result.isEmpty()) {list.map{setOf(it)}.toSet()} else{
+            result + result.flatMap { list.map{innerElement -> it + innerElement }}}}
+    }
+
 
 
 
