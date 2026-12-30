@@ -1,5 +1,6 @@
 import java.math.BigInteger
 import java.security.MessageDigest
+import kotlin.collections.emptySet
 import kotlin.collections.listOf
 import kotlin.io.path.Path
 import kotlin.io.path.readText
@@ -35,6 +36,10 @@ data class Coordinate(val x: Int, val y: Int) {
 data class CoordinateLong(val x: Long, val y: Long) {
 
     operator fun plus(other: CoordinateLong) = CoordinateLong(x + other.x, y + other.y)
+    
+    operator fun minus(other: CoordinateLong) = CoordinateLong(x - other.x, y - other.y)
+    
+    fun prod(other: Int) = CoordinateLong(x * other, y * other)
 }
 fun CoordinateLong.manhattanDistanceTo(other: Coordinate) = (x - other.x).absoluteValue + (y - other.y).absoluteValue
 
@@ -76,12 +81,7 @@ fun neighbors(
 }
 
 
-fun <T> allCombinationsWithoutRepetitions(list: List<T>): Set<Set<T>> {
-    return list.fold(emptySet()) { result, element ->
+fun <T> allCombinationsWithoutRepetitions(
+    list: List<T>): Set<Set<T>> = list.fold(emptySet()) { result, element ->
         if (result.isEmpty()) {list.map{setOf(it)}.toSet()} else{
             result + result.flatMap { list.map{innerElement -> it + innerElement }}}}
-    }
-
-
-
-

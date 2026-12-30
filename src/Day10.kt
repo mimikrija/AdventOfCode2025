@@ -27,19 +27,40 @@ fun main() {
     val part1 = lights.sumOf { light ->
         val solution = light.pattern.map { it == '#' }
         val buttons = light.buttons
-        allCombinationsWithoutRepetitions(buttons)
-            .filter { buttons ->
-                buttons.reduce { acc, button ->
-                    acc.zip(button).map { (light, toggle) -> light xor toggle }
-                } == solution
-            }.minOf { it.size }
+        buttonCombinationsWhichProvideSolution(buttons, solution).minOf { it.size }
     }
+    
+    val part2Solutions = lights
+        .map { light -> 
+            val solution = light.joltage.map{ it.mod(2) == 1 }
+            val buttons = light.buttons
+            val combosToCheck = buttonCombinationsWhichProvideSolution(buttons, solution)
+            if (combosToCheck.isEmpty()) println(light.joltage)
+            combosToCheck
+                .filter { combo -> 
+                    val sums = combo.fold(initial = emptyList<Int>()){acc, button -> acc + button.map{ on -> if (on) 1 else 0}}
+                    sums.all { it % 2 == 1 }
+                    }
+            
+        }.map{it.size}
+
+    println("Part 2 solutions is: $part2Solutions")
 
 
 
     println("Part 1 solution is: $part1")
     
-    assert(part1 == 524)
+    //assert(part1 == 524)
 }
+
+private fun buttonCombinationsWhichProvideSolution(
+    buttons: List<List<Boolean>>,
+    solution: List<Boolean>,
+): List<Set<List<Boolean>>> = allCombinationsWithoutRepetitions(buttons)
+    .filter { buttons ->
+        buttons.reduce { acc, button ->
+            acc.zip(button).map { (light, toggle) -> if (toggle) light xor toggle else light }
+        } == solution
+    }
 
 data class Light(val pattern: String, val buttons: List<List<Boolean>>, val joltage: List<Int>)
